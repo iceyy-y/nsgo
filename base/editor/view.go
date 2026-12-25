@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/nsgo-dev/nsgo/base/internal/syntax"
+	"github.com/nsgo-dev/nsgo/base/locales"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -310,10 +311,33 @@ func (e *ed) gutter() core.Node {
 					l := line.Get()
 					return l >= 0 && slices.ContainsFunc(e.st.folded, func(f foldRange) bool { return f.start == l })
 				})
+				// folds says the line starts a fold, folded or not.
+				folds := core.NewMemo(cx, func() bool {
+					e.textRev.Get()
+					l := line.Get()
+					return folded.Get() || l >= 0 && e.st.canFoldLine(l)
+				})
 				children = append(children, core.View{
-					Class:     c.FoldMarker,
-					Style:     core.Style{Width: core.Pt(core.Points(e.lh)), AlignItems: core.AlignCenter},
-					StyleFunc: func() core.Style { return s().FoldMarker },
+					Class: c.FoldMarker,
+					Style: core.Style{Width: core.Pt(core.Points(e.lh)), AlignItems: core.AlignCenter},
+					StyleFunc: func() core.Style {
+						st := s().FoldMarker
+						if !folds.Get() {
+							// It keeps its room and takes no presses.
+							st.Visibility = core.VisibilityHidden
+						}
+						return st
+					},
+					Role: core.RoleButton,
+					LabelFunc: func() string {
+						switch {
+						case folded.Get():
+							return locales.EditorUnfoldLine(cx, line.Get()+1)
+						case folds.Get():
+							return locales.EditorFoldLine(cx, line.Get()+1)
+						}
+						return ""
+					},
 					OnPress: func(core.PressEvent) {
 						if l := line.GetUntracked(); l >= 0 {
 							e.fold(l, !folded.GetUntracked())
@@ -321,15 +345,10 @@ func (e *ed) gutter() core.Node {
 					},
 					NoFocus: true,
 					Children: []core.Node{core.Text{ContentFunc: func() string {
-						e.textRev.Get()
-						l := line.Get()
-						if l < 0 {
-							return ""
-						}
-						if folded.Get() {
+						switch {
+						case folded.Get():
 							return "›"
-						}
-						if e.st.canFoldLine(l) {
+						case folds.Get():
 							return "⌄"
 						}
 						return ""

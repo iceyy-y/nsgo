@@ -66,6 +66,9 @@ var Parameters = map[string][]string{
 	"FlowLabel":           {"nodes", "edges"},
 	"RatingValue":         {"value", "max_"},
 	"ListResults":         {"n"},
+	"ResizeColumn":        {"column"},
+	"EditorFoldLine":      {"line"},
+	"EditorUnfoldLine":    {"line"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -84,6 +87,9 @@ type Translation struct {
 	FlowLabel           func(nodes int, edges int) string
 	RatingValue         func(value string, max_ int) string
 	ListResults         func(n int) string
+	ResizeColumn        func(column string) string
+	EditorFoldLine      func(line int) string
+	EditorUnfoldLine    func(line int) string
 }
 
 var supplyMu sync.Mutex
@@ -154,6 +160,7 @@ const (
 	textSplitViewHideSidebar
 	textRichEditorDetails
 	textRichEditorMoveBlock
+	textResizeHandle
 	numTexts
 )
 
@@ -222,42 +229,43 @@ var keyOfText = [numTexts]string{
 	"splitViewHideSidebar",
 	"richEditorDetails",
 	"richEditorMoveBlock",
+	"resizeHandle",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("Expand allStageDiscard Changes…Collapse MergeExpand MergeHueOpacitySaturation and brightnessHex colorPick a color from the screenColor formatCopy colorRedGreenBlueHue degreesSaturation percentBrightness percentLightness percentOpacity percentPrevious monthNext monthClearNothing foundSearchSearch commandsSearch commands…No matching commandsLoading…CommandsMoreSheet sizeEmoji pickerSearch emojiSearch emoji…No matching emojiEmoji categoriesSkin toneDefault skin toneLight skin toneMedium-light skin toneMedium skin toneMedium-dark skin toneDark skin toneRecently usedSmileys & EmotionPeople & BodyAnimals & NatureFood & DrinkTravel & PlacesActivitiesObjectsSymbolsFlagsCutCopyPasteSelect AllShow SidebarHide SidebarDetailsDrag to move the block",
+var textsEn = i18n.NewTexts("Expand allStageDiscard Changes…Collapse MergeExpand MergeHueOpacitySaturation and brightnessHex colorPick a color from the screenColor formatCopy colorRedGreenBlueHue degreesSaturation percentBrightness percentLightness percentOpacity percentPrevious monthNext monthClearNothing foundSearchSearch commandsSearch commands…No matching commandsLoading…CommandsMoreSheet sizeEmoji pickerSearch emojiSearch emoji…No matching emojiEmoji categoriesSkin toneDefault skin toneLight skin toneMedium-light skin toneMedium skin toneMedium-dark skin toneDark skin toneRecently usedSmileys & EmotionPeople & BodyAnimals & NatureFood & DrinkTravel & PlacesActivitiesObjectsSymbolsFlagsCutCopyPasteSelect AllShow SidebarHide SidebarDetailsDrag to move the blockResize",
 	[]uint16{
 		10, 5, 18, 14, 12, 3, 7, 25, 9, 28, 12, 10, 3, 5, 4, 11,
 		18, 18, 17, 15, 14, 10, 5, 13, 6, 15, 18, 20, 10, 8, 4, 10,
 		12, 12, 15, 17, 16, 9, 17, 15, 22, 16, 21, 14, 13, 17, 13, 16,
-		12, 15, 10, 7, 7, 5, 3, 4, 5, 10, 12, 12, 7, 22,
+		12, 15, 10, 7, 7, 5, 3, 4, 5, 10, 12, 12, 7, 22, 6,
 	})
 
 // textsJa are the messages without arguments in ja.
-var textsJa = i18n.NewTexts("すべて展開ステージ変更を破棄…マージを折りたたむマージを展開色相不透明度彩度と明度16進数カラー画面から色を取得カラー形式色をコピー赤緑青色相（度）彩度（パーセント）明度（パーセント）輝度（パーセント）不透明度（パーセント）前の月次の月クリア見つかりません検索コマンドを検索コマンドを検索…一致するコマンドがありません読み込み中…コマンドその他シートのサイズ絵文字ピッカー絵文字を検索絵文字を検索…一致する絵文字がありません絵文字のカテゴリスキントーンデフォルトのスキントーン明るいスキントーンやや明るいスキントーン中間のスキントーンやや濃いスキントーン濃いスキントーン最近使った項目スマイリーと感情人と体動物と自然食べ物と飲み物旅行と場所アクティビティオブジェクト記号旗カットコピーペーストすべてを選択サイドバーを表示サイドバーを非表示詳細ドラッグしてブロックを移動",
+var textsJa = i18n.NewTexts("すべて展開ステージ変更を破棄…マージを折りたたむマージを展開色相不透明度彩度と明度16進数カラー画面から色を取得カラー形式色をコピー赤緑青色相（度）彩度（パーセント）明度（パーセント）輝度（パーセント）不透明度（パーセント）前の月次の月クリア見つかりません検索コマンドを検索コマンドを検索…一致するコマンドがありません読み込み中…コマンドその他シートのサイズ絵文字ピッカー絵文字を検索絵文字を検索…一致する絵文字がありません絵文字のカテゴリスキントーンデフォルトのスキントーン明るいスキントーンやや明るいスキントーン中間のスキントーンやや濃いスキントーン濃いスキントーン最近使った項目スマイリーと感情人と体動物と自然食べ物と飲み物旅行と場所アクティビティオブジェクト記号旗カットコピーペーストすべてを選択サイドバーを表示サイドバーを非表示詳細ドラッグしてブロックを移動サイズを変更",
 	[]uint16{
 		15, 12, 18, 27, 18, 6, 12, 15, 17, 24, 15, 15, 3, 3, 3, 15,
 		27, 27, 27, 33, 9, 9, 9, 21, 6, 21, 24, 42, 18, 12, 9, 21,
 		21, 18, 21, 39, 24, 18, 36, 27, 33, 27, 30, 24, 21, 24, 9, 15,
-		21, 15, 21, 18, 6, 3, 9, 9, 12, 18, 24, 27, 6, 39,
+		21, 15, 21, 18, 6, 3, 9, 9, 12, 18, 24, 27, 6, 39, 18,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("全部展开暂存还原更改…折叠合并展开合并色相不透明度饱和度和亮度十六进制颜色从屏幕取色颜色格式复制颜色红色绿色蓝色色相角度饱和度百分比亮度百分比明度百分比不透明度百分比上个月下个月清除未找到结果搜索搜索命令搜索命令…没有匹配的命令正在加载…命令更多面板大小表情选择器搜索表情搜索表情…没有匹配的表情表情分类肤色默认肤色浅肤色较浅肤色中等肤色较深肤色深肤色最近使用笑脸与情感人物与身体动物与自然食物与饮料旅行与地点活动物品符号旗帜剪切复制粘贴全选显示边栏隐藏边栏详情拖动以移动段落",
+var textsZhHans = i18n.NewTexts("全部展开暂存还原更改…折叠合并展开合并色相不透明度饱和度和亮度十六进制颜色从屏幕取色颜色格式复制颜色红色绿色蓝色色相角度饱和度百分比亮度百分比明度百分比不透明度百分比上个月下个月清除未找到结果搜索搜索命令搜索命令…没有匹配的命令正在加载…命令更多面板大小表情选择器搜索表情搜索表情…没有匹配的表情表情分类肤色默认肤色浅肤色较浅肤色中等肤色较深肤色深肤色最近使用笑脸与情感人物与身体动物与自然食物与饮料旅行与地点活动物品符号旗帜剪切复制粘贴全选显示边栏隐藏边栏详情拖动以移动段落调整大小",
 	[]uint16{
 		12, 6, 15, 12, 12, 6, 12, 18, 18, 15, 12, 12, 6, 6, 6, 12,
 		18, 15, 15, 21, 9, 9, 6, 15, 6, 12, 15, 21, 15, 6, 6, 12,
 		15, 12, 15, 21, 12, 6, 12, 9, 12, 12, 12, 9, 12, 15, 15, 15,
-		15, 15, 6, 6, 6, 6, 6, 6, 6, 6, 12, 12, 6, 21,
+		15, 15, 6, 6, 6, 6, 6, 6, 6, 6, 12, 12, 6, 21, 12,
 	})
 
 // textsZhHant are the messages without arguments in zh-Hant.
-var textsZhHant = i18n.NewTexts("全部展開暫存捨棄變更…收合合併展開合併色相不透明度飽和度與亮度十六進位顏色從螢幕取色顏色格式複製顏色紅色綠色藍色色相角度飽和度百分比亮度百分比明度百分比不透明度百分比上個月下個月清除找不到結果搜尋搜尋指令搜尋指令…沒有符合的指令載入中…指令更多面板大小表情符號選擇器搜尋表情符號搜尋表情符號…沒有符合的表情符號表情符號分類膚色預設膚色淺膚色中淺膚色中等膚色中深膚色深膚色最近使用笑臉與情感人物與身體動物與自然食物與飲料旅遊與地點活動物品符號旗幟剪下複製貼上全選顯示側邊欄隱藏側邊欄詳細資訊拖曳以移動段落",
+var textsZhHant = i18n.NewTexts("全部展開暫存捨棄變更…收合合併展開合併色相不透明度飽和度與亮度十六進位顏色從螢幕取色顏色格式複製顏色紅色綠色藍色色相角度飽和度百分比亮度百分比明度百分比不透明度百分比上個月下個月清除找不到結果搜尋搜尋指令搜尋指令…沒有符合的指令載入中…指令更多面板大小表情符號選擇器搜尋表情符號搜尋表情符號…沒有符合的表情符號表情符號分類膚色預設膚色淺膚色中淺膚色中等膚色中深膚色深膚色最近使用笑臉與情感人物與身體動物與自然食物與飲料旅遊與地點活動物品符號旗幟剪下複製貼上全選顯示側邊欄隱藏側邊欄詳細資訊拖曳以移動段落調整大小",
 	[]uint16{
 		12, 6, 15, 12, 12, 6, 12, 18, 18, 15, 12, 12, 6, 6, 6, 12,
 		18, 15, 15, 21, 9, 9, 6, 15, 6, 12, 15, 21, 12, 6, 6, 12,
 		21, 18, 21, 27, 18, 6, 12, 9, 12, 12, 12, 9, 12, 15, 15, 15,
-		15, 15, 6, 6, 6, 6, 6, 6, 6, 6, 15, 15, 12, 21,
+		15, 15, 6, 6, 6, 6, 6, 6, 6, 6, 15, 15, 12, 21, 12,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -344,6 +352,9 @@ func init() {
 		i18n.MessageSpec{Key: "flowLabel", Params: []i18n.Param{{Name: "nodes", Kind: i18n.ParamInt}, {Name: "edges", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "ratingValue", Params: []i18n.Param{{Name: "value", Kind: i18n.ParamString}, {Name: "max", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "listResults", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "resizeColumn", Params: []i18n.Param{{Name: "column", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "editorFoldLine", Params: []i18n.Param{{Name: "line", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "editorUnfoldLine", Params: []i18n.Param{{Name: "line", Kind: i18n.ParamInt}}},
 	)
 }
 
@@ -406,6 +417,15 @@ func Supply(lang string, t Translation) {
 	}
 	if t.ListResults != nil {
 		s.ListResults = t.ListResults
+	}
+	if t.ResizeColumn != nil {
+		s.ResizeColumn = t.ResizeColumn
+	}
+	if t.EditorFoldLine != nil {
+		s.EditorFoldLine = t.EditorFoldLine
+	}
+	if t.EditorUnfoldLine != nil {
+		s.EditorUnfoldLine = t.EditorUnfoldLine
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -1556,6 +1576,162 @@ func RichEditorMoveBlock(cx *core.Scope) string { return textFor(cx, textRichEdi
 
 // RichEditorMoveBlock is the package's RichEditorMoveBlock in the language of msgs.
 func (msgs Messages) RichEditorMoveBlock() string { return msgs.text(textRichEditorMoveBlock) }
+
+// ResizeHandle says "Resize"
+// in the language the app shows under cx.
+//
+// What screen readers say of a handle dragged to resize what is beside it, when the app gives it no label.
+func ResizeHandle(cx *core.Scope) string { return textFor(cx, textResizeHandle) }
+
+// ResizeHandle is the package's ResizeHandle in the language of msgs.
+func (msgs Messages) ResizeHandle() string { return msgs.text(textResizeHandle) }
+
+// ResizeColumn says "Resize {column}"
+// in the language the app shows under cx.
+//
+// What screen readers say of the handle that resizes a data table's column.
+func ResizeColumn(cx *core.Scope, column string) string { return For(cx).ResizeColumn(column) }
+
+// ResizeColumn is the package's ResizeColumn in the language of msgs.
+func (msgs Messages) ResizeColumn(column string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ResizeColumn(column))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "resizeColumn", column); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ResizeColumn; f != nil {
+					return f(column)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "resizeColumn", column); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ResizeColumn; f != nil {
+					return f(column)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Resize " + msgs.arg(column)
+		case "ja":
+			return column + "の幅を変更"
+		case "zh-Hans":
+			return "调整" + column + "的宽度"
+		case "zh-Hant":
+			return "調整" + column + "的寬度"
+		}
+	}
+}
+
+// EditorFoldLine says "Fold line {line}"
+// in the language the app shows under cx.
+//
+// What screen readers say of the code editor's marker that folds the lines under this one away.
+func EditorFoldLine(cx *core.Scope, line int) string { return For(cx).EditorFoldLine(line) }
+
+// EditorFoldLine is the package's EditorFoldLine in the language of msgs.
+func (msgs Messages) EditorFoldLine(line int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.EditorFoldLine(line))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "editorFoldLine", line); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].EditorFoldLine; f != nil {
+					return f(line)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "editorFoldLine", line); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].EditorFoldLine; f != nil {
+					return f(line)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Fold line " + msgs.arg(i18n.FormatNumber("en", float64(line)))
+		case "ja":
+			return i18n.FormatNumber("ja", float64(line)) + " 行目を折りたたむ"
+		case "zh-Hans":
+			return "折叠第 " + i18n.FormatNumber("zh-Hans", float64(line)) + " 行"
+		case "zh-Hant":
+			return "收合第 " + i18n.FormatNumber("zh-Hant", float64(line)) + " 行"
+		}
+	}
+}
+
+// EditorUnfoldLine says "Unfold line {line}"
+// in the language the app shows under cx.
+//
+// What screen readers say of the code editor's marker that shows the lines folded under this one.
+func EditorUnfoldLine(cx *core.Scope, line int) string { return For(cx).EditorUnfoldLine(line) }
+
+// EditorUnfoldLine is the package's EditorUnfoldLine in the language of msgs.
+func (msgs Messages) EditorUnfoldLine(line int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.EditorUnfoldLine(line))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "editorUnfoldLine", line); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].EditorUnfoldLine; f != nil {
+					return f(line)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "editorUnfoldLine", line); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].EditorUnfoldLine; f != nil {
+					return f(line)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Unfold line " + msgs.arg(i18n.FormatNumber("en", float64(line)))
+		case "ja":
+			return i18n.FormatNumber("ja", float64(line)) + " 行目を展開"
+		case "zh-Hans":
+			return "展开第 " + i18n.FormatNumber("zh-Hans", float64(line)) + " 行"
+		case "zh-Hant":
+			return "展開第 " + i18n.FormatNumber("zh-Hant", float64(line)) + " 行"
+		}
+	}
+}
 
 // dated is lang with the hour cycle the user set, which times take.
 func (msgs Messages) dated(lang string) string {

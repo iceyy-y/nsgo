@@ -1315,6 +1315,7 @@ func (t *dataTable) titleCell(cx *core.Scope, def int, which tableRegion, w tabl
 	if resizable {
 		children = append(children, base.ResizeHandle{
 			Axis: base.Horizontal, Edge: base.HandleTrailing, TestID: "resize:" + col.Key,
+			LabelFunc:   func() string { return locales.ResizeColumn(t.cx, t.title(def)) },
 			OnDragStart: func() { t.resizeStart(def) },
 			OnDragMove:  t.resizeMove,
 			OnDragEnd:   t.resizeEnd,
