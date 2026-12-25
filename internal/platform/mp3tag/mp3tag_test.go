@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/internal/platform/mp3tag/mp3tagtest"
 )
@@ -48,22 +49,23 @@ func TestRead(t *testing.T) {
 		side          int
 		flags         uint32
 		samples       int64
+		rate          int64
 	}{
-		{"MPEG-1 stereo", nil, 3, 0, 32, 15, 11520},
-		{"MPEG-1 mono", nil, 3, 3, 17, 15, 11520},
-		{"MPEG-2 stereo", nil, 2, 1, 17, 15, 5760},
-		{"MPEG-2 mono", nil, 2, 3, 9, 15, 5760},
-		{"MPEG-2.5 mono", nil, 0, 3, 9, 15, 5760},
-		{"only a frame count", nil, 3, 0, 32, 1, 11520},
-		{"no frame count", nil, 3, 0, 32, 14, 0},
-		{"after an ID3v2 tag", id3(300, false), 3, 0, 32, 15, 11520},
-		{"after two, one with a footer", append(id3(5, true), id3(200, false)...), 3, 0, 32, 15, 11520},
+		{"MPEG-1 stereo", nil, 3, 0, 32, 15, 11520, 44100},
+		{"MPEG-1 mono", nil, 3, 3, 17, 15, 11520, 44100},
+		{"MPEG-2 stereo", nil, 2, 1, 17, 15, 5760, 22050},
+		{"MPEG-2 mono", nil, 2, 3, 9, 15, 5760, 22050},
+		{"MPEG-2.5 mono", nil, 0, 3, 9, 15, 5760, 11025},
+		{"only a frame count", nil, 3, 0, 32, 1, 11520, 44100},
+		{"no frame count", nil, 3, 0, 32, 14, 0, 44100},
+		{"after an ID3v2 tag", id3(300, false), 3, 0, 32, 15, 11520, 44100},
+		{"after two, one with a footer", append(id3(5, true), id3(200, false)...), 3, 0, 32, 15, 11520, 44100},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			data := append(bytes.Clone(c.before), frame(c.version, c.mode, c.side, c.flags, "Lavc61.19", 576, 1234)...)
 			got, ok := read(bytes.NewReader(data))
 			if want := (tag{headerAt: int64(len(c.before) + 4 + c.side), encoderAt: int64(len(data) - 24), header: "Info", encoder: "Lavc61.19",
-				delay: 576, padding: 1234, samples: c.samples, fullRate: c.version == 3}); !ok || got != want {
+				delay: 576, padding: 1234, samples: c.samples, rate: c.rate, frame: map[bool]int64{true: 1152, false: 576}[c.version == 3]}); !ok || got != want {
 				t.Errorf("read %+v, %v, want %+v", got, ok, want)
 			}
 			for n := range len(data) {
@@ -83,6 +85,28 @@ func TestRead(t *testing.T) {
 	} {
 		if got, ok := read(bytes.NewReader(data)); ok {
 			t.Errorf("%s: read %+v", name, got)
+		}
+	}
+}
+
+func TestExtentLeavesTheLengthThatWasEncoded(t *testing.T) {
+	for _, f := range mp3tagtest.Files {
+		for encoder, data := range map[string][]byte{"ffmpeg": f.Data, "LAME": f.LAME()} {
+			x, ok := ExtentOf(bytes.NewReader(data))
+			want := int64(mp3tagtest.Length) * int64(f.Rate) / int64(time.Second)
+			if !ok || x.Rate != int64(f.Rate) || x.Samples%x.Frame != 0 || x.Samples-x.Delay-x.Padding != want {
+				t.Errorf("%s by %s: extent %+v, %v, want %d samples at %d Hz", f.Name, encoder, x, ok, want, f.Rate)
+			}
+		}
+	}
+	for name, data := range map[string][]byte{
+		"no header":                   mp3tagtest.NoHeader.Data,
+		"another encoder's":           frame(3, 0, 32, 15, "GOGO3.13", 576, 1000),
+		"no frame count":              frame(3, 0, 32, 14, "LAME", 576, 1000),
+		"more padding than the audio": frame(2, 3, 9, 15, "LAME", 4000, 4000),
+	} {
+		if x, ok := ExtentOf(bytes.NewReader(data)); ok {
+			t.Errorf("%s: extent %+v", name, x)
 		}
 	}
 }
