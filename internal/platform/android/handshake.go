@@ -71,7 +71,7 @@ const (
 	featSoundRegion uint64 = 1 << 26
 	// featGPUFrameDone marks a runtime that reads the done token after an extGPUFrame's flags and answers it in msgGPUFrameDone once the GPU has finished the frame, or once the runtime dropped it, so the frame's gpu.FrameFence waits for the GPU; without it Go completes the frame once it is on the pipe.
 	featGPUFrameDone uint64 = 1 << 27
-	// featGPUBindGroupSubresource marks a runtime that reads a mip level and an array layer after the texture of each bind group entry in extGPUFrame (GpuView.java); without it a view's device reports no StorageSubresources.
+	// featGPUBindGroupSubresource marks a runtime that reads a mip level and an array layer after the texture of each bind group entry in extGPUFrame (GpuView.java); without it a view's device reports no StorageSubresources. The entries carry both whatever the device's OpenGL driver can bind, which the device's ready event tells.
 	featGPUBindGroupSubresource uint64 = 1 << 28
 
 	supportedProtocolFeatures uint64 = featExtendedMessages |
