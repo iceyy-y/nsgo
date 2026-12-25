@@ -231,6 +231,7 @@ var coreFileSubsystem = map[string]coreSubsystem{
 	"liststate.go":              subReconciler,
 	"motion.go":                 subReconciler,
 	"nav.go":                    subReconciler,
+	"pagefocus.go":              subReconciler,
 	"ops.go":                    subReconciler,
 	"ops_props.go":              subReconciler,
 	"overlay.go":                subReconciler,
