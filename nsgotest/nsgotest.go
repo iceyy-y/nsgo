@@ -1848,7 +1848,7 @@ func (a *App) WaitForGone(selector string, timeout time.Duration) {
 	a.WaitUntil(timeout, func() bool { return len(a.Query(selector)) == 0 })
 }
 
-// WaitUntil settles until cond holds, failing the test after timeout. Headless it budgets up to timeout of virtual time independently of CPU speed (unless ManualFrames was set) and waits up to timeout of real time for work on other goroutines. Frames, posts, finite animations, audio, notifications and surface work advance immediately. When only future timers or endless animations remain, the clock follows real time so a background result can still start a timer or transition.
+// WaitUntil settles until cond holds, failing the test after timeout. Headless it budgets up to timeout of virtual time independently of CPU speed (unless ManualFrames was set) and waits up to timeout of real time for work on other goroutines. Frames, posts, finite animations, audio, notifications and surface work advance immediately. When only future timers or endless animations remain, the clock follows real time so a background result can still start a timer or transition, as it does once the budget is used up.
 // On a target it waits up to timeout of real time and takes a step's frames between checks, moving the clock only while a style transition waits for its OnTransitionEnd.
 func (a *App) WaitUntil(timeout time.Duration, cond func() bool) {
 	a.t.Helper()
@@ -1884,6 +1884,8 @@ func (a *App) waitUntil(timeout time.Duration, cond func() bool) bool {
 	start := time.Now()
 	wallDeadline := start.Add(timeout)
 	var virtualElapsed time.Duration
+	// spent is the real time the clock has followed since the budget was used up.
+	var spent time.Time
 	for !cond() {
 		if virtualElapsed < timeout {
 			if clockApp.hasImmediateVirtualWork() {
@@ -1909,8 +1911,18 @@ func (a *App) waitUntil(timeout time.Duration, cond func() bool) bool {
 			virtualElapsed += step
 			continue
 		}
-		if time.Now().After(wallDeadline) {
+		now := time.Now()
+		if now.After(wallDeadline) {
 			return false
+		}
+		// Frames an app asks for without end can use up the budget before another goroutine has its result. From here on the clock follows real time, so what that result starts, such as the exit transition of a dialog, still ends.
+		if spent.IsZero() {
+			spent = now
+		}
+		if now.Sub(spent) >= frame {
+			spent = spent.Add(frame)
+			clockApp.elapse(frame)
+			continue
 		}
 		time.Sleep(time.Millisecond)
 		a.Settle()
